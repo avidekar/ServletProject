@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Pagr — Preview</title>
+  <style>
+    /* ── Reset ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #1a1a1a;
+      color: #ccc;
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      padding-top: 34px; /* leave room for ticker */
+    }
+
+    /* ── Ticker bar ── */
+    #pagr-ticker-root {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%;
+      height: 34px;
+      background: #000;
+      z-index: 9999;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.7);
+    }
+
+    #pagr-track {
+      display: flex;
+      align-items: center;
+      height: 34px;
+      white-space: nowrap;
+      will-change: transform;
+      animation: pagr-scroll linear infinite;
+    }
+
+    @keyframes pagr-scroll {
+      0%   { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    .pagr-item {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 18px;
+      height: 34px;
+      font-size: 12.5px;
+      letter-spacing: 0.03em;
+      font-weight: 500;
+      cursor: default;
+      user-select: none;
+    }
+
+    .pagr-separator {
+      display: inline-block;
+      color: #444;
+      padding: 0 4px;
+      font-size: 14px;
+      line-height: 34px;
+    }
+
+    .pagr-symbol {
+      color: #fff;
+      font-weight: 700;
+      margin-right: 5px;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+    }
+
+    .pagr-price { color: #fff; margin-right: 4px; }
+
+    .pagr-change.up   { color: #00e676; }
+    .pagr-change.down { color: #ff1744; }
+    .pagr-change.flat { color: #9e9e9e; }
+
+    .pagr-news { color: #bdbdbd; font-size: 12px; }
+
+    .pagr-news-dot {
+      display: inline-block;
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: #555;
+      margin-right: 10px;
+      vertical-align: middle;
+      position: relative; top: -1px;
+    }
+
+    /* ── Preview page content ── */
+    .preview-body {
+      max-width: 680px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+
+    .preview-body h1 {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #fff;
+      margin-bottom: 6px;
+    }
+
+    .preview-body p {
+      font-size: 14px;
+      color: #666;
+      line-height: 1.6;
+      margin-bottom: 20px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 10px; height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .divider {
+      width: 100%;
+      height: 1px;
+      background: #2a2a2a;
+      margin: 28px 0;
+    }
+
+    .stocks-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 12px;
+    }
+
+    .stock-card {
+      background: #0d0d0d;
+      border: 1px solid #222;
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+
+    .stock-card .sym {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .stock-card .prc {
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .stock-card .chg {
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .chg.up   { color: #00e676; }
+    .chg.down { color: #ff1744; }
+  </style>
+</head>
+<body>
+
+<!-- ── Ticker bar ── -->
+<div id="pagr-ticker-root">
+  <div id="pagr-track"></div>
+</div>
+
+<!-- ── Preview page ── -->
+<div class="preview-body">
+  <h1>PAGR</h1>
+  <p>Chrome extension preview — Mag7 last-close prices &amp; compressed news headlines.<br>
+     The black bar above is exactly what gets injected on every webpage.</p>
+
+  <div class="legend">
+    <div class="legend-item"><div class="swatch" style="background:#fff"></div><span>Price</span></div>
+    <div class="legend-item"><div class="swatch" style="background:#00e676"></div><span>Price up</span></div>
+    <div class="legend-item"><div class="swatch" style="background:#ff1744"></div><span>Price down</span></div>
+    <div class="legend-item"><div class="swatch" style="background:#bdbdbd"></div><span>News headline</span></div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="stocks-grid" id="stocks-grid"></div>
+</div>
+
+<script>
+  const MAG7 = [
+    { symbol: "AAPL", price: 211.26, change: 1.24 },
+    { symbol: "MSFT", price: 453.31, change: -0.87 },
+    { symbol: "GOOGL", price: 178.85, change: 2.11 },
+    { symbol: "AMZN", price: 201.30, change: -1.45 },
+    { symbol: "META", price: 626.64, change: 3.52 },
+    { symbol: "TSLA", price: 355.79, change: -5.21 },
+    { symbol: "NVDA", price: 135.40, change: 4.87 }
+  ];
+
+  const NEWS = [
+    "Fed signals no rate cuts before Q4 amid sticky inflation",
+    "OpenAI raises $40B at $300B valuation in SoftBank-led round",
+    "Apple's M4 MacBook Air breaks pre-order records across Asia",
+    "Tesla Cybertruck recall expanded to 46,000 units over wiper fault",
+    "Amazon AWS outage disrupts streaming and banking for 3 hours",
+    "Microsoft and Google in bidding war for fintech startup Plaid",
+    "NVIDIA Blackwell GPU supply constrained through end of 2025"
+  ];
+
+  const SPEED = 80; // px/sec
+
+  function fmt(change) {
+    return (change >= 0 ? "+" : "") + change.toFixed(2) + "%";
+  }
+
+  function buildStock(s) {
+    const item = document.createElement("span");
+    item.className = "pagr-item";
+    item.innerHTML =
+      `<span class="pagr-symbol">${s.symbol}</span>` +
+      `<span class="pagr-price">$${s.price.toFixed(2)}</span>` +
+      `<span class="pagr-change ${s.change > 0 ? 'up' : s.change < 0 ? 'down' : 'flat'}">${fmt(s.change)}</span>`;
+    return item;
+  }
+
+  function buildNews(h) {
+    const item = document.createElement("span");
+    item.className = "pagr-item";
+    item.innerHTML = `<span class="pagr-news-dot"></span><span class="pagr-news">${h}</span>`;
+    return item;
+  }
+
+  function sep(text, style) {
+    const s = document.createElement("span");
+    s.className = "pagr-separator";
+    s.textContent = text || "·";
+    if (style) s.style.cssText = style;
+    return s;
+  }
+
+  function buildTrack() {
+    const frag = document.createDocumentFragment();
+    MAG7.forEach((s, i) => {
+      frag.appendChild(buildStock(s));
+      if (i < MAG7.length - 1) frag.appendChild(sep());
+    });
+    frag.appendChild(sep("  ▸  ", "color:#333;padding:0 20px;font-size:11px;"));
+    NEWS.forEach((h, i) => {
+      frag.appendChild(buildNews(h));
+      if (i < NEWS.length - 1) frag.appendChild(sep());
+    });
+    return frag;
+  }
+
+  // Populate ticker
+  const track = document.getElementById("pagr-track");
+  track.appendChild(buildTrack());
+  track.appendChild(buildTrack()); // duplicate for seamless loop
+
+  requestAnimationFrame(() => {
+    const half = track.scrollWidth / 2;
+    track.style.animationDuration = (half / SPEED) + "s";
+  });
+
+  // Populate stock cards
+  const grid = document.getElementById("stocks-grid");
+  MAG7.forEach(s => {
+    const dir = s.change > 0 ? "up" : "down";
+    grid.innerHTML += `
+      <div class="stock-card">
+        <div class="sym">${s.symbol}</div>
+        <div class="prc">$${s.price.toFixed(2)}</div>
+        <div class="chg ${dir}">${fmt(s.change)}</div>
+      </div>`;
+  });
+</script>
+</body>
+</html>
